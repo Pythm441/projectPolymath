@@ -5,11 +5,15 @@
 <title>Project Polymath — The Atlas</title>
 <meta name="claude:search" content="Project Polymath is an interactive atlas of knowledge styled as an antique manuscript. A learner explores a Quarter I skill graph across mathematics, physics, computer science, history and philosophy, begins and masters nodes whose prerequisites unlock, and earns XP and scholar levels. Resembles an RPG skill tree on parchment.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Project Polymath is an interactive, parchment-inspired atlas for exploring an interconnected curriculum across mathematics, physics, computer science, history and philosophy.">
+<meta name="theme-color" content="#efe4c8">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=EB+Garamond:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to the atlas</a>
 <div class="wrap"><div class="frame">
+<main id="main-content">
 <header>
 <div><h1>Project Polymath</h1><p class="motto">Scientia ad servitium — knowledge in the service of humanity</p></div>
 <div class="rank" aria-live="polite"><b id="lv"></b><div class="bar"><i id="xpb"></i></div><small id="xpt"></small></div>
@@ -25,6 +29,7 @@
 </div>
 <section id="sys" style="display:none"></section><div id="qx" hidden class="panel"><h2 id="qxt"></h2><p>This quarter has not been designed yet. Its curriculum will be written once Quarter I has been tested in use, so that it builds on what actually works.</p></div>
 <p class="note">Stages 1–3 of 5. Quarters II–IV hold a core spine of nodes, not full lesson plans. Progress is saved in this browser only; accounts, sync and a database come in a later stage. Marking a node mastered is a self-assessment against its stated requirement.</p>
+</main>
 </div></div>
 <script src="curriculum.js"></script>
 <script src="app.js"></script>

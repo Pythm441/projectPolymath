@@ -82,3 +82,15 @@ const QI=[["Quarter I — Foundations of Scientific Thinking","How do we underst
 ["F8","Ethics of Invention","F",10,["F7","H9"],30,"Responsibility, risk and technology in society.","Write an ethical assessment of your capstone idea.",4],
 ["B4","THE POLYMATH PROJECT (Boss Quest)","E",12,["E3","C13","M12","F8"],250,"A self-chosen interdisciplinary creation: problem, question, background, method, results, limits, reflection.","A portfolio project covering all nine required elements.",4]
 ].forEach(a=>D.push({id:a[0],name:a[1],d:a[2],w:a[3],pre:a[4],xp:a[5],desc:a[6],mast:a[7],q:a[8]}));
+
+// Keep curriculum mistakes visible to the application and to future data audits.
+const CURRICULUM_AUDIT=(()=>{
+const ids=D.map(n=>n.id),known=new Set(ids),duplicates=ids.filter((id,i)=>ids.indexOf(id)!==i);
+const missing=D.flatMap(n=>n.pre.filter(p=>!known.has(p)).map(p=>({node:n.id,prerequisite:p})));
+const colour=new Map(),cycles=[];
+function visit(id,path=[]){if(colour.get(id)===1){cycles.push([...path,id]);return}if(colour.get(id)===2)return;colour.set(id,1);const n=D.find(x=>x.id===id);if(n)n.pre.forEach(p=>visit(p,[...path,id]));colour.set(id,2)}
+ids.forEach(id=>visit(id));
+const links={};D.forEach(n=>n.pre.forEach(p=>{(links[n.id]??=[]).push(p);(links[p]??=[]).push(n.id)}));
+const components=[],seen=new Set();ids.forEach(id=>{if(seen.has(id))return;const part=[],todo=[id];while(todo.length){const current=todo.pop();if(seen.has(current))continue;seen.add(current);part.push(current);(links[current]||[]).forEach(next=>{if(!seen.has(next))todo.push(next)})}components.push(part)});
+return {duplicates:[...new Set(duplicates)],missing,cycles,roots:D.filter(n=>n.pre.length===0).map(n=>n.id),components,isolated:components.filter(part=>part.length===1).flat()}
+})();

@@ -2,9 +2,11 @@ let LANES=QL[1],cq=1;
 const QD=()=>D.filter(n=>n.q===cq);
 const N=Object.fromEntries(D.map(n=>[n.id,n]));
 const kids={};D.forEach(n=>n.pre.forEach(p=>(kids[p]=kids[p]||[]).push(n.id)));
-let S={};try{S=JSON.parse(localStorage.getItem("polymath1")||"{}")}catch(e){}
-const save=()=>{try{localStorage.setItem("polymath1",JSON.stringify(S))}catch(e){}};
-const st=n=>S[n.id]||(n.pre.every(p=>S[p]==="m")?"a":"l");
+const NODE_STATES=new Set(["p","m"]);
+function loadProgress(){try{const raw=JSON.parse(localStorage.getItem("polymath1")||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([id,state])=>N[id]&&NODE_STATES.has(state))):{}}catch(e){return {}}}
+let S=loadProgress();
+const save=()=>{try{localStorage.setItem("polymath1",JSON.stringify(S))}catch(e){toast("Progress could not be saved in this browser.")}};
+const st=n=>S[n.id]||(n.pre.every(p=>N[p]&&S[p]==="m")?"a":"l");
 const SL={l:"Locked",a:"Available",p:"In progress",m:"Mastered"};
 const TITLES=["Novice Inquirer","Student of Nature","Natural Philosopher’s Apprentice","Journeyman Scholar","Adept of the Quadrivium","Natural Philosopher","Inventor-Scholar","Polymath"];
 const TH=[0,100,300,600,1000,1500,2200,3000];
@@ -23,11 +25,11 @@ Object.keys(DISC).filter(k=>!LANES.includes(k)).forEach(k=>h+=`<div class="t off
 t.innerHTML=h;
 document.getElementById("legend").innerHTML="<span>◌ locked</span><span>◎ available</span><span>◐ in progress</span><span>● mastered</span><span>— same discipline</span><span>┅ crosses disciplines</span>"}
 function map(){const W=70+11*120+90,H=60+(LANES.length-1)*104+90;let e="",nd="";
-const rel=new Set();if(sel){const up=i=>N[i].pre.forEach(p=>{if(!rel.has(p)){rel.add(p);up(p)}}),dn=i=>(kids[i]||[]).forEach(k=>{if(!rel.has(k)){rel.add(k);dn(k)}});rel.add(sel);up(sel);dn(sel)}
+const rel=new Set();if(sel){const up=i=>(N[i]?.pre||[]).forEach(p=>{if(N[p]&&!rel.has(p)){rel.add(p);up(p)}}),dn=i=>(kids[i]||[]).forEach(k=>{if(!rel.has(k)){rel.add(k);dn(k)}});rel.add(sel);up(sel);dn(sel)}
 const dim=n=>(fil&&n.d!==fil)||(sel&&!rel.has(n.id));
 LANES.forEach((k,i)=>{const y=60+i*104;e+=`<line x1="0" x2="${W}" y1="${y}" y2="${y}" stroke="#8a6a3f" stroke-opacity=".18" stroke-dasharray="2 5"/><text class="lane" x="8" y="${y-34}" font-size="15" fill="#8a6a3f" font-style="italic">${DISC[k][0]}</text>`});
 for(let w=1;w<=12;w+=1)e+=`<text x="${70+(w-1)*120}" y="14" font-size="12" text-anchor="middle" fill="#8a6a3f">wk ${w}</text>`;
-QD().forEach(n=>n.pre.filter(p=>N[p].q===n.q).forEach(p=>{const a=pos(N[p]),b=pos(n),x=S[p]==="m",c=N[p].d!==n.d;
+QD().forEach(n=>n.pre.filter(p=>N[p]&&N[p].q===n.q).forEach(p=>{const a=pos(N[p]),b=pos(n),x=S[p]==="m",c=N[p].d!==n.d;
 const mx=(a.x+b.x)/2;e+=`<path d="M${a.x+25} ${a.y} C${mx} ${a.y},${mx} ${b.y},${b.x-25} ${b.y}" fill="none" stroke="${c?"#b08a2e":"#3b2716"}" stroke-width="${sel&&rel.has(n.id)&&rel.has(p)?3.2:x?2.4:1.3}" stroke-opacity="${x?.9:.35}" ${c?'stroke-dasharray="5 4"':""} opacity="${dim(n)||dim(N[p])?.2:1}"/>`}));
 QD().forEach(n=>{const p=pos(n),s=st(n),boss=/^B\d$/.test(n.id),r=boss?30:24;
 const fill=s==="m"?"#b08a2e":s==="p"?"#1f3350":s==="a"?"#f6ecd2":"#e3d6b4";
@@ -42,7 +44,7 @@ ${ln.map((t,i)=>`<text x="${p.x}" y="${p.y+r+15+i*14}" text-anchor="middle" font
 const m=document.getElementById("map");m.innerHTML=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Quarter I skill graph">${e}${nd}</svg>`}
 function panel(){const p=document.getElementById("panel");
 if(!sel){p.innerHTML="<h2>Choose a node</h2><p>Gold-ringed nodes are ready to begin. Locked nodes open once every prerequisite, in any discipline, is mastered.</p>";return}
-const n=N[sel],s=st(n),pre=n.pre.map(i=>`<button data-id="${i}">${S[i]==="m"?"✓ ":""}${N[i].name}</button>`).join("")||"None, a starting point";
+const n=N[sel],s=st(n),pre=n.pre.map(i=>N[i]?`<button data-id="${i}">${S[i]==="m"?"✓ ":""}${N[i].name}</button>`:`<span class="note">Missing node: ${i}</span>`).join("")||"None, a starting point";
 const need=n.pre.filter(i=>S[i]!=="m").length;
 const started=(kids[n.id]||[]).some(k=>S[k]);
 let a="";
@@ -53,16 +55,16 @@ if(s==="l")a=`<span class="note">${need} prerequisite${need>1?"s":""} still to m
 p.innerHTML=`<div class="tag">${DISC[n.d][0]} · Quarter ${["I","II","III","IV"][n.q-1]}, week ${n.w} · ${SL[s]}</div><h2>${n.name}</h2><p>${n.desc}</p>
 <p><b>Mastery requirement.</b> ${n.mast}</p><p class="pre"><b>Prerequisites.</b> ${pre}</p><p><b>Reward.</b> ${n.xp} XP</p><div class="acts">${a}</div>${n.id==="B1"?sandboxHTML():""}`;if(n.id==="B1")runBox()}
 function render(){head();terr();map();panel()}
-function pick(id){if(N[id].q!==cq)quarter(N[id].q-1);sel=id;render();const mm=document.getElementById("map");mm.scrollTo({left:Math.max(0,pos(N[id]).x-mm.clientWidth/2),behavior:"smooth"});if(innerWidth<800)document.getElementById("panel").scrollIntoView({behavior:"smooth",block:"nearest"})}
+function pick(id){if(!N[id])return;if(N[id].q!==cq)quarter(N[id].q-1);sel=id;render();const mm=document.getElementById("map");mm.scrollTo({left:Math.max(0,pos(N[id]).x-mm.clientWidth/2),behavior:"smooth"});if(innerWidth<800)document.getElementById("panel").scrollIntoView({behavior:"smooth",block:"nearest"})}
 document.addEventListener("click",e=>{
 if(e.target.id==="go"){const c=D.find(n=>st(n)==="p")||D.filter(n=>st(n)==="a").sort((a,b)=>a.q-b.q||a.w-b.w)[0];if(c)pick(c.id);return}if(e.target.id==="clr"){sel=null;fil=null;render();return}
 const g=e.target.closest("[data-id]");if(g)return pick(g.dataset.id);
 const f=e.target.closest("[data-f]");if(f){fil=fil===f.dataset.f?null:f.dataset.f;return render()}
-const a=e.target.closest("[data-a]");if(a&&sel){const v=a.dataset.a;const l0=lvl(),a0=av();if(v==="x")delete S[sel];else S[sel]=v;save();render();if(v==="m"){burst(sel);const nu=av().filter(i=>!a0.includes(i)).map(i=>N[i].name),l1=lvl();toast(N[sel].name+" mastered, +"+N[sel].xp+" XP."+(l1>l0?" New rank: "+TITLES[l1]+".":"")+(nu.length?" Unlocked: "+nu.join(", ")+".":""))}}
+const a=e.target.closest("[data-a]");if(a&&sel){const v=a.dataset.a,n=N[sel];if(!n)return;const l0=lvl(),a0=av();if(v==="x")delete S[sel];else if(v==="p"&&st(n)==="a")S[sel]=v;else if(v==="m"&&st(n)==="p")S[sel]=v;else return;save();render();if(v==="m"){burst(sel);const nu=av().filter(i=>!a0.includes(i)).map(i=>N[i].name),l1=lvl();toast(n.name+" mastered, +"+n.xp+" XP."+(l1>l0?" New rank: "+TITLES[l1]+".":"")+(nu.length?" Unlocked: "+nu.join(", ")+".":""))}}
 const q=e.target.closest("[data-q]");if(q)quarter(+q.dataset.q)});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("g[data-id]")){e.preventDefault();pick(e.target.dataset.id)}});
 const QN=["I · Foundations of Scientific Thinking","II","III","IV"];
-function quarter(i){cq=i+1;LANES=QL[cq];sel=null;fil=null;document.getElementById("qh").textContent=QI[i][0];document.getElementById("qn").textContent=QI[i][1]+" Twelve weeks, about 150 minutes each. Tap a node to inspect it.";
+function quarter(i){if(!QL[i+1]||!QI[i])return;cq=i+1;LANES=QL[cq];sel=null;fil=null;document.getElementById("qh").textContent=QI[i][0];document.getElementById("qn").textContent=QI[i][1]+" Twelve weeks, about 150 minutes each. Tap a node to inspect it.";
 document.getElementById("qs").innerHTML=["I","II","III","IV"].map((r,j)=>`<button data-q="${j}" aria-pressed="${j===i}">Quarter ${r}</button>`).join("");render()}
 const lvl=()=>{const x=xpNow();let l=0;TH.forEach((t,i)=>{if(x>=t)l=i});return l};
 const av=()=>D.filter(n=>st(n)==="a").map(n=>n.id);
