@@ -83,6 +83,29 @@ const QI=[["Quarter I — Foundations of Scientific Thinking","How do we underst
 ["B4","THE POLYMATH PROJECT (Boss Quest)","E",12,["E3","C13","M12","F8"],250,"A self-chosen interdisciplinary creation: problem, question, background, method, results, limits, reflection.","A portfolio project covering all nine required elements.",4]
 ].forEach(a=>D.push({id:a[0],name:a[1],d:a[2],w:a[3],pre:a[4],xp:a[5],desc:a[6],mast:a[7],q:a[8]}));
 
+// Learning content lives with the curriculum, while completion lives in a separate store.
+const LEARNING_OVERRIDES={};
+const RESOURCE_STARTERS={
+M:{type:"Reference",name:"OpenStax Mathematics",url:"https://openstax.org/subjects/math",description:"Open textbooks and references for building the mathematical background behind this node."},
+P:{type:"Reference",name:"OpenStax Physics",url:"https://openstax.org/subjects/science",description:"Free, structured physics explanations and worked examples to support this node."},
+C:{type:"Documentation",name:"Python Documentation",url:"https://docs.python.org/3/tutorial/",description:"Primary documentation and tutorials for implementing the computational ideas in this node."},
+H:{type:"Reference",name:"World History Encyclopedia",url:"https://www.worldhistory.org/",description:"Contextual historical articles to place this node’s ideas and developments in time."},
+F:{type:"Reference",name:"Stanford Encyclopedia of Philosophy",url:"https://plato.stanford.edu/",description:"Peer-reviewed philosophical entries for examining the assumptions and questions raised by this node."},
+K:{type:"Reference",name:"OpenStax Chemistry",url:"https://openstax.org/subjects/science",description:"Open chemistry chapters and examples relevant to the node’s scientific foundations."},
+A:{type:"Reference",name:"NASA Solar System Exploration",url:"https://science.nasa.gov/solar-system/",description:"Authoritative astronomy material and datasets for connecting this node to observations."},
+B:{type:"Reference",name:"OpenStax Biology",url:"https://openstax.org/subjects/science",description:"Open biology chapters and diagrams for grounding this node in biological evidence."},
+E:{type:"Reference",name:"NASA STEM Resources",url:"https://www.nasa.gov/learning-resources/stem-engagement/",description:"Engineering and design learning materials for applying this node to a real problem."}
+};
+function defaultLearningPlan(n){const source=RESOURCE_STARTERS[n.d]||{type:"Reference",name:"Atlas notes",description:"Use the node description and mastery requirement as the starting point for this topic."};return {checklist:[
+{id:n.id+"-concepts",label:"Explain the fundamental concepts of "+n.name+" in my own words",mandatory:true},
+{id:n.id+"-reading",label:"Study a reliable reference for "+n.name,mandatory:true},
+{id:n.id+"-practice",label:"Complete practice problems or a worked example for "+n.name,mandatory:true},
+{id:n.id+"-application",label:"Apply "+n.name+" to a concrete example or activity",mandatory:true},
+{id:n.id+"-assessment",label:"Complete the mastery requirement",mandatory:true},
+{id:n.id+"-extension",label:"Explore one further question or connection",mandatory:false}
+],resources:[source,{type:"Atlas brief",name:n.name+" learning brief",description:n.desc+" Use the mastery requirement as the finish line: "+n.mast}]}}
+D.forEach(n=>{const plan=Object.assign(defaultLearningPlan(n),LEARNING_OVERRIDES[n.id]||{});n.checklist=plan.checklist;n.resources=plan.resources});
+
 // Keep curriculum mistakes visible to the application and to future data audits.
 const CURRICULUM_AUDIT=(()=>{
 const ids=D.map(n=>n.id),known=new Set(ids),duplicates=ids.filter((id,i)=>ids.indexOf(id)!==i);

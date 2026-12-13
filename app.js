@@ -6,6 +6,15 @@ const NODE_STATES=new Set(["p","m"]);
 function loadProgress(){try{const raw=JSON.parse(localStorage.getItem("polymath1")||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([id,state])=>N[id]&&NODE_STATES.has(state))):{}}catch(e){return {}}}
 let S=loadProgress();
 const save=()=>{try{localStorage.setItem("polymath1",JSON.stringify(S))}catch(e){toast("Progress could not be saved in this browser.")}};
+const CHECKLIST_KEY="polymath-checklists-v1";
+function loadChecklists(){try{const raw=JSON.parse(localStorage.getItem(CHECKLIST_KEY)||"{}");return raw&&typeof raw==="object"&&!Array.isArray(raw)?Object.fromEntries(Object.entries(raw).filter(([id,tasks])=>N[id]&&tasks&&typeof tasks==="object"&&!Array.isArray(tasks)).map(([id,tasks])=>[id,Object.fromEntries(Object.entries(tasks).filter(([task,done])=>N[id].checklist.some(t=>t.id===task)&&done===true))])):{}}catch(e){return {}}}
+let C=loadChecklists();
+let migratedChecklist=false;D.forEach(n=>{if(S[n.id]==="m"&&!C[n.id]){C[n.id]=Object.fromEntries(n.checklist.filter(t=>t.mandatory).map(t=>[t.id,true]));migratedChecklist=true}});if(migratedChecklist)try{localStorage.setItem(CHECKLIST_KEY,JSON.stringify(C))}catch(e){}
+const saveChecklists=()=>{try{localStorage.setItem(CHECKLIST_KEY,JSON.stringify(C))}catch(e){toast("Checklist progress could not be saved in this browser.")}};
+const taskDone=(n,id)=>C[n.id]?.[id]===true;
+const checklistProgress=n=>({done:n.checklist.filter(t=>taskDone(n,t.id)).length,total:n.checklist.length,mandatoryDone:n.checklist.filter(t=>t.mandatory&&taskDone(n,t.id)).length,mandatoryTotal:n.checklist.filter(t=>t.mandatory).length});
+const checklistComplete=n=>n.checklist.filter(t=>t.mandatory).every(t=>taskDone(n,t.id));
+const esc=s=>String(s==null?"":s).replace(/[&<>\"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const st=n=>S[n.id]||(n.pre.every(p=>N[p]&&S[p]==="m")?"a":"l");
 const SL={l:"Locked",a:"Available",p:"In progress",m:"Mastered"};
 const TITLES=["Novice Inquirer","Student of Nature","Natural Philosopher’s Apprentice","Journeyman Scholar","Adept of the Quadrivium","Natural Philosopher","Inventor-Scholar","Polymath"];
@@ -47,21 +56,24 @@ if(!sel){p.innerHTML="<h2>Choose a node</h2><p>Gold-ringed nodes are ready to be
 const n=N[sel],s=st(n),pre=n.pre.map(i=>N[i]?`<button data-id="${i}">${S[i]==="m"?"✓ ":""}${N[i].name}</button>`:`<span class="note">Missing node: ${i}</span>`).join("")||"None, a starting point";
 const need=n.pre.filter(i=>S[i]!=="m").length;
 const started=(kids[n.id]||[]).some(k=>S[k]);
+const progress=checklistProgress(n),checklist=n.checklist.map(t=>`<label class="check-item${t.mandatory?"":" optional"}"><input type="checkbox" data-task="${t.id}" ${taskDone(n,t.id)?"checked":""} ${s!=="p"?"disabled":""}><span>${esc(t.label)}${t.mandatory?"":" <small>(optional)</small>"}</span></label>`).join("");
+const resources=n.resources.map(r=>`<li><span class="tag">${esc(r.type)}</span> ${r.url?`<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`:`<b>${esc(r.name)}</b>`}<br><span class="note">${esc(r.description)}</span></li>`).join("");
 let a="";
 if(s==="a")a=`<button class="pri" data-a="p">Begin this node</button>`;
-if(s==="p")a=`<button class="pri" data-a="m">Mark mastered (+${n.xp} XP)</button><button data-a="x">Set aside</button>`;
+if(s==="p")a=`<button class="pri" data-a="m" ${checklistComplete(n)?"":"disabled"}>Confirm mastery (+${n.xp} XP)</button><button data-a="x">Set aside</button>${checklistComplete(n)?"":"<span class=\"note\">Complete all mandatory tasks to enable mastery.</span>"}`;
 if(s==="m")a=started?`<span class="note">Mastery stays. Later nodes depend on it, so it can’t be undone.</span>`:`<button data-a="p">Revisit (move back to in progress)</button>`;
 if(s==="l")a=`<span class="note">${need} prerequisite${need>1?"s":""} still to master.</span>`;
-p.innerHTML=`<div class="tag">${DISC[n.d][0]} · Quarter ${["I","II","III","IV"][n.q-1]}, week ${n.w} · ${SL[s]}</div><h2>${n.name}</h2><p>${n.desc}</p>
-<p><b>Mastery requirement.</b> ${n.mast}</p><p class="pre"><b>Prerequisites.</b> ${pre}</p><p><b>Reward.</b> ${n.xp} XP</p><div class="acts">${a}</div>${n.id==="B1"?sandboxHTML():""}`;if(n.id==="B1")runBox()}
+p.innerHTML=`<div class="tag">${DISC[n.d][0]} · Quarter ${["I","II","III","IV"][n.q-1]}, week ${n.w} · ${SL[s]}</div><h2>${esc(n.name)}</h2><p>${esc(n.desc)}</p>
+<p><b>Mastery requirement.</b> ${esc(n.mast)}</p><p class="pre"><b>Prerequisites.</b> ${pre}</p><section class="learning-block"><h3>Learning checklist</h3><p class="note">${progress.done}/${progress.total} tasks completed · ${progress.mandatoryDone}/${progress.mandatoryTotal} mandatory</p><div class="check-progress" role="progressbar" aria-label="Learning checklist progress" aria-valuemin="0" aria-valuemax="${progress.total}" aria-valuenow="${progress.done}"><i style="width:${progress.total?progress.done/progress.total*100:0}%"></i></div><div class="checklist">${checklist}</div></section><section class="learning-block"><h3>Suggested resources</h3><ul class="resources">${resources}</ul></section><p><b>Reward.</b> ${n.xp} XP</p><div class="acts">${a}</div>${n.id==="B1"?sandboxHTML():""}`;if(n.id==="B1")runBox()}
 function render(){head();terr();map();panel()}
 function pick(id){if(!N[id])return;if(N[id].q!==cq)quarter(N[id].q-1);sel=id;render();const mm=document.getElementById("map");mm.scrollTo({left:Math.max(0,pos(N[id]).x-mm.clientWidth/2),behavior:"smooth"});if(innerWidth<800)document.getElementById("panel").scrollIntoView({behavior:"smooth",block:"nearest"})}
 document.addEventListener("click",e=>{
 if(e.target.id==="go"){const c=D.find(n=>st(n)==="p")||D.filter(n=>st(n)==="a").sort((a,b)=>a.q-b.q||a.w-b.w)[0];if(c)pick(c.id);return}if(e.target.id==="clr"){sel=null;fil=null;render();return}
 const g=e.target.closest("[data-id]");if(g)return pick(g.dataset.id);
 const f=e.target.closest("[data-f]");if(f){fil=fil===f.dataset.f?null:f.dataset.f;return render()}
-const a=e.target.closest("[data-a]");if(a&&sel){const v=a.dataset.a,n=N[sel];if(!n)return;const l0=lvl(),a0=av();if(v==="x")delete S[sel];else if(v==="p"&&st(n)==="a")S[sel]=v;else if(v==="m"&&st(n)==="p")S[sel]=v;else return;save();render();if(v==="m"){burst(sel);const nu=av().filter(i=>!a0.includes(i)).map(i=>N[i].name),l1=lvl();toast(n.name+" mastered, +"+n.xp+" XP."+(l1>l0?" New rank: "+TITLES[l1]+".":"")+(nu.length?" Unlocked: "+nu.join(", ")+".":""))}}
+const a=e.target.closest("[data-a]");if(a&&sel){const v=a.dataset.a,n=N[sel];if(!n)return;const l0=lvl(),a0=av();if(v==="x")delete S[sel];else if(v==="p"&&st(n)==="a")S[sel]=v;else if(v==="m"&&st(n)==="p"&&checklistComplete(n))S[sel]=v;else return;save();render();if(v==="m"){burst(sel);const nu=av().filter(i=>!a0.includes(i)).map(i=>N[i].name),l1=lvl();toast(n.name+" mastered, +"+n.xp+" XP."+(l1>l0?" New rank: "+TITLES[l1]+".":"")+(nu.length?" Unlocked: "+nu.join(", ")+".":""))}}
 const q=e.target.closest("[data-q]");if(q)quarter(+q.dataset.q)});
+document.addEventListener("change",e=>{const input=e.target.closest("input[data-task]");if(!input||!sel||input.disabled)return;const n=N[sel];C[n.id]=C[n.id]||{};if(input.checked)C[n.id][input.dataset.task]=true;else delete C[n.id][input.dataset.task];saveChecklists();panel()});
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("g[data-id]")){e.preventDefault();pick(e.target.dataset.id)}});
 const QN=["I · Foundations of Scientific Thinking","II","III","IV"];
 function quarter(i){if(!QL[i+1]||!QI[i])return;cq=i+1;LANES=QL[cq];sel=null;fil=null;document.getElementById("qh").textContent=QI[i][0];document.getElementById("qn").textContent=QI[i][1]+" Twelve weeks, about 150 minutes each. Tap a node to inspect it.";
